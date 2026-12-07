@@ -1,0 +1,12 @@
+[project]
+name = "failscope"
+version = "0.1.0"
+description = "Detect flaky tests and regressions from JUnit XML CI history"
+requires-python = ">=3.11"
+dependencies = []
+
+[project.optional-dependencies]
+dev = ["pytest"]
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]

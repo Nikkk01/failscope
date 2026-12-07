@@ -1,0 +1,10 @@
+# Generated data (synthetic CI histories, databases)
+data/
+*.db
+
+# Python
+__pycache__/
+*.pyc
+.pytest_cache/
+*.egg-info/
+.venv/
