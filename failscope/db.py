@@ -155,3 +155,24 @@ def get_test_history(conn, classname: str, name: str) -> list[tuple[int, int, st
         "WHERE t.classname = ? AND t.name = ? "
         "ORDER BY c.idx, r.attempt",
         (classname, name)).fetchall()
+
+
+def all_executions(conn) -> list[tuple[str, str, int, int, str]]:
+    """Every execution as (classname, name, commit idx, attempt, status).
+
+    Sorted by test, then commit order, then attempt, so callers can group
+    rows per test in one pass.
+    """
+    return conn.execute(
+        "SELECT t.classname, t.name, c.idx, r.attempt, e.status "
+        "FROM executions e "
+        "JOIN runs r ON r.id = e.run_id "
+        "JOIN commits c ON c.id = r.commit_id "
+        "JOIN test_cases t ON t.id = e.test_case_id "
+        "ORDER BY t.classname, t.name, c.idx, r.attempt").fetchall()
+
+
+def counts(conn) -> dict[str, int]:
+    """Row counts of the main tables (table names are fixed, not user input)."""
+    return {table: conn.execute(f"SELECT COUNT(*) FROM {table}").fetchone()[0]
+            for table in ("commits", "runs", "test_cases", "executions", "failures")}
