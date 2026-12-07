@@ -5,6 +5,9 @@ description = "Detect flaky tests and regressions from JUnit XML CI history"
 requires-python = ">=3.11"
 dependencies = []
 
+[project.scripts]
+failscope = "failscope.cli:main"
+
 [project.optional-dependencies]
 dev = ["pytest"]
 
