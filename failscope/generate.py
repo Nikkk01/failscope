@@ -221,7 +221,7 @@ def _plan_commits(seed: int, n_commits: int, tests: list[TestPlan],
     starts: dict[int, set[str]] = {}
     fixes: dict[int, set[str]] = {}
     for t in tests:
-        if t.label == "REGRESSED":
+        if t.label == "REGRESSED" and t.start is not None:
             starts.setdefault(t.start, set()).add(t.module)
             if t.fix is not None:
                 fixes.setdefault(t.fix, set()).add(t.module)
@@ -262,8 +262,10 @@ def _underlying_outcome(rng: random.Random, test: TestPlan, idx: int) -> str:
         return "PASS"
     if test.label == "ALWAYS_FAILING":
         return "FAIL"
-    if test.label == "FLAKY":
+    if test.label == "FLAKY" and test.fail_rate is not None:
         return "FAIL" if rng.random() < test.fail_rate else "PASS"
+    if test.start is None:
+        raise ValueError(f"{test.key}: {test.label} plan is incomplete")
     # REGRESSED: fails from start up to (not including) fix
     broken = idx >= test.start and (test.fix is None or idx < test.fix)
     return "FAIL" if broken else "PASS"
@@ -275,7 +277,7 @@ def _protected_commits(test: TestPlan) -> set[int]:
     last_good, start and start+1 guarantee a PASS followed by two observed
     failures (what rule 3 needs); fix shows the recovery.
     """
-    if test.label != "REGRESSED":
+    if test.label != "REGRESSED" or test.start is None:
         return set()
     protected = {test.start - 1, test.start, test.start + 1}
     if test.fix is not None:

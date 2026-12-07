@@ -16,7 +16,6 @@ import pytest
 from failscope.generate import MIN_COMMITS, MIN_TESTS, _category_counts, generate
 from failscope.parse import parse_file
 
-
 # --- helpers --------------------------------------------------------------
 
 def file_hashes(root):
@@ -216,14 +215,14 @@ def test_ground_truth_schema(dataset):
 # --- commits --------------------------------------------------------------
 
 def test_commits_are_ordered_and_match_run_files(dataset):
-    out, commits, _, obs = dataset
+    _, commits, _, obs = dataset
     assert [c["idx"] for c in commits] == list(range(1, 31))
     assert [c["id"] for c in commits] == [f"c{i:02d}" for i in range(1, 31)]
     assert len({c["sha"] for c in commits}) == 30
     assert all(re.fullmatch(r"[0-9a-f]{40}", c["sha"]) for c in commits)
     assert commits[0]["message"] == "baseline"
     assert sorted(obs) == list(range(1, 31))
-    for idx, by_attempt in obs.items():
+    for by_attempt in obs.values():
         assert sorted(by_attempt) == list(range(1, len(by_attempt) + 1))
     assert any(len(by_attempt) >= 2 for by_attempt in obs.values())
 
@@ -245,7 +244,7 @@ def test_commit_messages_match_injected_events(dataset):
 def test_smallest_dataset_has_valid_regression_windows(tmp_path, seed):
     # With 4 commits the window boundaries are as tight as they get.
     generate(seed, tmp_path, n_commits=MIN_COMMITS, n_tests=MIN_TESTS)
-    _, truth, obs = load(tmp_path)
+    _, truth, _ = load(tmp_path)
     labels = sorted(t["label"] for t in truth["tests"].values())
     assert labels == ["ALWAYS_FAILING", "FLAKY", "REGRESSED", "STABLE"]
     (reg,) = [t for t in truth["tests"].values() if t["label"] == "REGRESSED"]
