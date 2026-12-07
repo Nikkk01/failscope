@@ -37,9 +37,10 @@ cli.py exposes each stage as a subcommand.
 
 | Module | Responsibility |
 |---|---|
-| `failscope/db.py` | SQLite schema and connection (foreign keys on) |
+| `failscope/db.py` | SQLite schema, connection (foreign keys on), parameterized insert/query helpers |
 | `failscope/parse.py` | JUnit XML → `TestResult` records. Bad files raise `ParseError` |
 | `failscope/generate.py` | Deterministic synthetic CI history + ground truth |
+| `failscope/ingest.py` | Loads `commits.json` + `runs/*.xml` into SQLite, one transaction per file |
 | `failscope/cli.py` | `argparse` entry point |
 | `failscope/classify.py` | Classification + introducing / last-good / fix commit *(planned)* |
 | `failscope/evaluate.py` | Metrics against ground truth *(planned)* |
@@ -54,11 +55,11 @@ cli.py exposes each stage as a subcommand.
 | JUnit XML parser (`parse.py`) | Done |
 | Synthetic history generator (`generate.py`) | Done |
 | `failscope generate` command | Done |
-| Ingest into SQLite + `ingest` / `history` commands | Planned |
+| Ingest into SQLite + `ingest` / `history` commands | Done |
 | Classification (`classify.py`) + `classify` command | Planned |
 | Evaluation (`evaluate.py`) + `evaluate` command | Planned |
 | Report (`report.py`) + `report` command | Planned |
-| GitHub Actions CI | Planned |
+| GitHub Actions CI (Python 3.11–3.13) | Done |
 | Held-out results | Not run yet |
 
 ## Requirements
@@ -108,6 +109,41 @@ folder contains any file the generator didn't create, it stops with an error
 and deletes nothing. `data/` is git-ignored.
 
 Exit codes: `0` success, `1` invalid values or unsafe output folder, `2` usage error.
+
+### Ingest into SQLite
+
+```bash
+failscope ingest --data data/seed1 --db data/seed1.db
+```
+
+- Reads `commits.json` and every `runs/cNN_aN.xml`. It never opens
+  `ground_truth.json`, so the database the classifier reads can't contain
+  the answers.
+- A bad XML file is reported on stderr and skipped. This covers malformed
+  files, a wrong name, an unknown commit, or a file over 50 MB. The rest
+  still load.
+- Each file is stored in its own transaction, so a run is saved completely
+  or not at all.
+- Running it again is safe: runs already stored are skipped.
+- A missing or invalid `commits.json` stops the ingest with an error.
+- Commits are joined on `idx`. The `cNN` ids in file names and in
+  `ground_truth.json` map to `idx` through `commits.json`.
+
+### Inspect one test's history
+
+```bash
+failscope history --db data/seed1.db                      # list all tests
+failscope history --db data/seed1.db --test app.auth::test_auth_033
+```
+
+```
+c10  a1 PASS                      improve error text
+c11  a1 FAIL                      inject bug in auth
+c14  a1 FAIL  a2 FAIL             speed up startup
+```
+
+This shows raw results per attempt. `-` means the test wasn't in any run of
+that commit. Turning these into PASS/FAIL/MIXED/NONE is `classify.py`'s job.
 
 ## Data model
 
@@ -245,7 +281,11 @@ and evaluation are implemented.
     bundled expat protects against entity-expansion ("billion laughs")
     attacks, but `defusedxml` is not used because the core is
     standard-library only.
-- **Files:** the generator never deletes files it didn't create.
+- **Files:** the generator never deletes files it didn't create. Ingest
+  refuses oversized inputs before reading them, and stores relative paths
+  only.
+- **CI:** the GitHub Actions workflow runs with read-only permissions
+  (`contents: read`) and doesn't keep the checkout token.
 - **Errors:** specific exceptions only, no bare `except`. The CLI turns
   expected problems into one-line messages, and real bugs still show a
   traceback.
@@ -274,12 +314,14 @@ python -m pytest -q
 ```
 failscope/
   __init__.py
-  cli.py          argparse entry point
-  db.py           SQLite schema + connection
+  cli.py          argparse entry point: generate, ingest, history
+  db.py           SQLite schema, connection, insert/query helpers
   generate.py     synthetic CI history + ground_truth.json
+  ingest.py       commits.json + runs/*.xml -> SQLite
   parse.py        JUnit XML -> TestResult records
 tests/
-  test_cli.py  test_db.py  test_generate.py  test_parse.py
+  test_cli.py  test_db.py  test_generate.py  test_ingest.py  test_parse.py
+.github/workflows/ci.yml   pytest on Python 3.11-3.13 + CLI smoke test
 data/             generated, git-ignored
 pyproject.toml
 README.md

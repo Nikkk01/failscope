@@ -73,3 +73,64 @@ def test_runs_as_module(tmp_path):
         capture_output=True, text=True, check=False)
     assert result.returncode == 0, result.stderr
     assert (tmp_path / "out" / "commits.json").is_file()
+
+
+# --- ingest and history -----------------------------------------------------
+
+def test_ingest_then_history(tmp_path, capsys):
+    data, dbfile = tmp_path / "s1", tmp_path / "out" / "s1.db"
+    assert main(["generate", "--seed", "1", "--out", str(data),
+                 "--commits", "6", "--tests", "8"]) == 0
+    assert main(["ingest", "--data", str(data), "--db", str(dbfile)]) == 0
+    out = capsys.readouterr().out
+    assert "commits: 6" in out and "already present: 0" in out
+
+    assert main(["history", "--db", str(dbfile)]) == 0
+    tests = capsys.readouterr().out.split()
+    assert len(tests) == 8
+
+    assert main(["history", "--db", str(dbfile), "--test", tests[0]]) == 0
+    lines = capsys.readouterr().out.splitlines()
+    assert len(lines) == 6
+    assert lines[0].startswith("c01  ") and lines[0].rstrip().endswith("baseline")
+
+
+def test_ingest_twice_reports_already_present(tmp_path, capsys):
+    data, dbfile = tmp_path / "s1", tmp_path / "s1.db"
+    main(["generate", "--seed", "1", "--out", str(data), "--commits", "5", "--tests", "5"])
+    main(["ingest", "--data", str(data), "--db", str(dbfile)])
+    capsys.readouterr()
+    assert main(["ingest", "--data", str(data), "--db", str(dbfile)]) == 0
+    assert "runs added: 0" in capsys.readouterr().out
+
+
+def test_ingest_reports_skipped_files_on_stderr(tmp_path, capsys):
+    data, dbfile = tmp_path / "s1", tmp_path / "s1.db"
+    main(["generate", "--seed", "1", "--out", str(data), "--commits", "5", "--tests", "5"])
+    (data / "runs" / "c02_a1.xml").write_text("<oops", encoding="utf-8")
+    assert main(["ingest", "--data", str(data), "--db", str(dbfile)]) == 0
+    assert "skipped runs/c02_a1.xml" in capsys.readouterr().err
+
+
+def test_ingest_bad_folder_is_error(tmp_path, capsys):
+    assert main(["ingest", "--data", str(tmp_path / "nope"),
+                 "--db", str(tmp_path / "x.db")]) == 1
+    assert "is not a directory" in capsys.readouterr().err
+
+
+def test_history_missing_db_does_not_create_it(tmp_path, capsys):
+    dbfile = tmp_path / "missing.db"
+    assert main(["history", "--db", str(dbfile)]) == 1
+    assert "not found" in capsys.readouterr().err
+    assert not dbfile.exists()
+
+
+def test_history_unknown_or_badly_formatted_test(tmp_path, capsys):
+    data, dbfile = tmp_path / "s1", tmp_path / "s1.db"
+    main(["generate", "--seed", "1", "--out", str(data), "--commits", "5", "--tests", "5"])
+    main(["ingest", "--data", str(data), "--db", str(dbfile)])
+    capsys.readouterr()
+    assert main(["history", "--db", str(dbfile), "--test", "app.x::nope"]) == 1
+    assert main(["history", "--db", str(dbfile), "--test", "no_separator"]) == 1
+    err = capsys.readouterr().err
+    assert "no results" in err and "CLASSNAME::NAME" in err
