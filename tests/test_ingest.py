@@ -165,7 +165,7 @@ def test_database_error_mid_file_rolls_back_that_run(conn, data, monkeypatch):
 
 def test_missing_commits_json(conn, data):
     (data / "commits.json").unlink()
-    with pytest.raises(IngestError, match="cannot read commits.json"):
+    with pytest.raises(IngestError, match=r"cannot read commits\.json"):
         ingest_dir(conn, data)
 
 
@@ -182,6 +182,7 @@ def test_malformed_commits_json(conn, data):
     [{"id": "x1", "idx": 1, "sha": "a", "message": "m"}],
     [{"id": "c01", "idx": 0, "sha": "a", "message": "m"}],
     [{"id": "c01", "idx": 1, "sha": "", "message": "m"}],
+    [{"id": "c02", "idx": 1, "sha": "a", "message": "m"}],  # id must match idx
     [{"id": "c01", "idx": 1, "sha": "a", "message": "m"},
      {"id": "c01", "idx": 2, "sha": "b", "message": "m"}],
 ])
