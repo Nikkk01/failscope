@@ -236,11 +236,12 @@ def classify_db(conn: sqlite3.Connection, strict: bool = True
                 ) -> list[Classification]:
     """Classify every test in the database, sorted by test key.
 
-    Reads all executions with one ordered query and groups them in Python,
-    so the cost is one scan of the executions table.
+    Streams all executions from one ordered query and groups them per test
+    in Python: one pass over the data, and only one test's rows in memory
+    at a time (plus the results).
     """
     all_commits = [idx for idx, _sha, _msg in db.list_commits(conn)]
-    rows = db.all_executions(conn)  # sorted by classname, name, idx, attempt
+    rows = db.iter_executions(conn)  # sorted by classname, name, idx, attempt
     results = []
     for (classname, name), group in groupby(rows, key=lambda r: (r[0], r[1])):
         obs = [(idx, attempt, status) for _, _, idx, attempt, status in group]

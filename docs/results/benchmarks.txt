@@ -1,0 +1,8 @@
+Python 3.13.18 on Linux x86_64, median of 3 runs
+
+ commits x tests   runs  executions  XML MB generate s  ingest s   exec/s classify s  DB MB peak RSS MB
+           30x50     43       2,043     0.2       0.01      0.08   25,111       0.00    0.2          22
+         100x200    133      25,291     2.8       0.09      0.49   52,010       0.03    1.9          26
+         300x500    388     184,229    20.8       0.67      4.04   45,623       0.28   14.8          28
+       1000x1000   1324   1,257,300   142.1       4.32     41.16   30,548       2.15  103.0          34
+Environment: Intel Xeon @ 2.30GHz, 4 vCPU, Linux x86_64, Python 3.13.18, SQLite 3.53.1. Command: python benchmarks/bench.py --repeat 3

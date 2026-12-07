@@ -1,6 +1,7 @@
 """SQLite schema and connection helpers for FailScope."""
 
 import sqlite3
+from collections.abc import Iterator
 
 SCHEMA = """
 CREATE TABLE IF NOT EXISTS commits (
@@ -157,11 +158,12 @@ def get_test_history(conn, classname: str, name: str) -> list[tuple[int, int, st
         (classname, name)).fetchall()
 
 
-def all_executions(conn) -> list[tuple[str, str, int, int, str]]:
+def iter_executions(conn) -> Iterator[tuple[str, str, int, int, str]]:
     """Every execution as (classname, name, commit idx, attempt, status).
 
     Sorted by test, then commit order, then attempt, so callers can group
-    rows per test in one pass.
+    rows per test in one pass. Rows are streamed from the cursor rather
+    than loaded all at once, so memory stays flat as history grows.
     """
     return conn.execute(
         "SELECT t.classname, t.name, c.idx, r.attempt, e.status "
@@ -169,7 +171,7 @@ def all_executions(conn) -> list[tuple[str, str, int, int, str]]:
         "JOIN runs r ON r.id = e.run_id "
         "JOIN commits c ON c.id = r.commit_id "
         "JOIN test_cases t ON t.id = e.test_case_id "
-        "ORDER BY t.classname, t.name, c.idx, r.attempt").fetchall()
+        "ORDER BY t.classname, t.name, c.idx, r.attempt")
 
 
 def counts(conn) -> dict[str, int]:
